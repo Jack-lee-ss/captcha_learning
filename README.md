@@ -13,6 +13,7 @@
 3、本地服务快速验证，返回 JSON 格式识别结果。  
 4、基于pytorch开发，模型为 Resnet18+Gru+CtcLoss。  
 5、断点保存模型，继续训练，合并分段loss,acc。
+6、批量识别验证码。
 
 
 
@@ -139,6 +140,7 @@ cd logs/merged
 #### 本地服务
 
 加载模型，post请求 http://127.0.0.1:8001/predict
+批量识别验证码
 ```bash
 
 try:
@@ -152,13 +154,18 @@ except Exception as e:
 @app.post("/predict",response_model=PredictionResponse)
 async def predict(file:UploadFile):
 
-    contents = await file.read()
-    print(file.size, file.content_type, file.filename)
+    response = {}
+    results = []
+    for f in file:
+        contents = await f.read()
+        print(f.size, f.content_type, f.filename)
+        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        result = classifier.predict(image)
+        results.append(result)
+    response['data'] = results
+    response['code'] = 200
 
-    image = Image.open(io.BytesIO(contents)).convert("RGB")
-    result = classifier.predict(image)
-
-    return result 
+    return response
 
  
 ```
@@ -166,15 +173,31 @@ async def predict(file:UploadFile):
 返回格式：验证码，每个字符概率，平均概率
 ```bash
 {
-	"code": "GRBPR",
-	"char_prob": [
-		0.9967,
-		0.9845,
-		0.9949,
-		0.8834,
-		0.9982
+	"data": [
+		{
+			"captcha_code": "4V32",
+			"char_prob": [
+				0.9987,
+				1,
+				0.9999,
+				0.9983
+			],
+			"confidence": "0.999225"
+		},
+		{
+			"captcha_code": "9UVK21",
+			"char_prob": [
+				0.9942,
+				0.9985,
+				0.9973,
+				0.9989,
+				0.9999,
+				0.9981
+			],
+			"confidence": "0.997817"
+		}
 	],
-	"confidence": 0.97154
+	"code": 200
 }
 ```
 

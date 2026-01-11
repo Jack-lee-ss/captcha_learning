@@ -18,26 +18,27 @@ except Exception as e:
     print(f"⚠️ 模型加载失败: {e}")
     classifier = None
 
-class PredictionResponse(BaseModel):
-    code: str
-    char_prob: List[float]
-    confidence: float
 
 @app.get("/index")
 async def index():
     return {"message": "Hello World"}
 
 
-@app.post("/predict",response_model=PredictionResponse)
-async def predict(file:UploadFile):
+@app.post("/predict")
+async def predict(file:List[UploadFile]):
 
-    contents = await file.read()
-    print(file.size, file.content_type, file.filename)
+    response = {}
+    results = []
+    for f in file:
+        contents = await f.read()
+        print(f.size, f.content_type, f.filename)
+        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        result = classifier.predict(image)
+        results.append(result)
+    response['data'] = results
+    response['code'] = 200
 
-    image = Image.open(io.BytesIO(contents)).convert("RGB")
-    result = classifier.predict(image)
-
-    return result
+    return response
 
 
 if __name__ == "__main__":
